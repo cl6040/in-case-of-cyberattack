@@ -11,6 +11,7 @@ const [html, css, crypto, pdf, app, pdflib, fontkit, schema, template, font, ico
   read('vendor/pdf-lib.min.js'), read('vendor/fontkit.umd.min.js'), read('schema.json'),
   read('assets/template.pdf', null), read('assets/DejaVuSans.ttf', null), read('assets/icon.svg')
 ]);
+const protect = await read('vendor/pdf-protect.min.js');
 const bootstrap = { schema: JSON.parse(schema), template: template.toString('base64'), font: font.toString('base64') };
 let offline = html
   .replace(/<link rel="manifest"[^>]+>/, '')
@@ -21,15 +22,15 @@ let offline = html
   .replace("script-src 'self'", "script-src 'unsafe-inline'")
   .replace("style-src 'self'", "style-src 'unsafe-inline'")
   .replace("connect-src 'self'", "connect-src 'none'")
-  .replace('</head>', `<script>${escapeScript(pdflib)}</script>\n<script>${escapeScript(fontkit)}</script>\n<script>globalThis.OFFLINE_BOOTSTRAP=${JSON.stringify(bootstrap)};</script>\n<script type="module">${escapeScript([stripModule(crypto), stripModule(pdf), stripModule(app)].join('\n'))}</script>\n</head>`);
-const notices = await Promise.all(['LICENSE', 'vendor/pdf-lib-LICENSE.md', 'vendor/fontkit-LICENSE.txt', 'assets/DejaVuSans-LICENSE.txt'].map(f => read(f)));
+  .replace('</head>', `<script>${escapeScript(pdflib)}</script>\n<script>${escapeScript(fontkit)}</script>\n<script>${escapeScript(protect)}</script>\n<script>globalThis.OFFLINE_BOOTSTRAP=${JSON.stringify(bootstrap)};</script>\n<script type="module">${escapeScript([stripModule(crypto), stripModule(pdf), stripModule(app)].join('\n'))}</script>\n</head>`);
+const notices = await Promise.all(['vendor/pdf-protect-LICENSE.md', 'LICENSE', 'vendor/pdf-lib-LICENSE.md', 'vendor/fontkit-LICENSE.txt', 'assets/DejaVuSans-LICENSE.txt'].map(f => read(f)));
 offline = offline.replace('<head>', `<head>\n<!-- Licenses for bundled application, libraries and font:\n${notices.join('\n\n').replace(/--/g, '- -')}\n-->`);
 // The standalone copy needs no network, including its blank-template download.
 offline = offline.replace('href="./assets/template.pdf"', `href="data:application/pdf;base64,${bootstrap.template}"`);
 await writeFile(resolve(root, 'offline-app.html'), offline);
 const files = ['.', 'index.html', 'styles.css', 'app.mjs', 'crypto.mjs', 'pdf.mjs', 'schema.json', 'manifest.webmanifest',
   'assets/template.pdf', 'assets/DejaVuSans.ttf', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png',
-  'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/pdf-lib-LICENSE.md', 'vendor/fontkit-LICENSE.txt', 'assets/DejaVuSans-LICENSE.txt', 'LICENSE', 'offline-app.html'];
+  'vendor/pdf-protect.min.js', 'vendor/pdf-protect-LICENSE.md', 'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/pdf-lib-LICENSE.md', 'vendor/fontkit-LICENSE.txt', 'assets/DejaVuSans-LICENSE.txt', 'LICENSE', 'offline-app.html'];
 const hash = createHash('sha256');
 for (const f of files.filter(f => f !== '.')) hash.update(await read(f, null));
 const version = hash.digest('hex').slice(0, 16);
