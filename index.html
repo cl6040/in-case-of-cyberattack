@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#134e4a">
+  <meta name="description" content="A private household preparedness plan. Works offline, saves encrypted on your device, and fills your printable PDF.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'">
+  <title>In Case of Cyberattack — Your household plan</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./vendor/pdf-lib.min.js"></script>
+  <script defer src="./vendor/fontkit.umd.min.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="In Case of Cyberattack home"><span class="brand-icon" aria-hidden="true">✓</span><span>In Case of<span class="brand-second">Cyberattack</span></span></a>
+    <div class="header-right"><span id="network-status" class="status"><span class="status-dot"></span>Checking offline readiness</span><button id="privacy-button" class="icon-button" aria-label="Privacy and security information">ⓘ</button></div>
+  </header>
+
+  <main id="main">
+    <section id="loading" class="loading" aria-live="polite">Preparing your private workspace…</section>
+    <section id="gate" class="gate" hidden aria-labelledby="welcome-title">
+      <div class="intro">
+        <span class="eyebrow">A LITTLE PREPARATION. MORE PEACE OF MIND.</span>
+        <h1 id="welcome-title">Your plan.<br>Your household.<br><span>Your device.</span></h1>
+        <p>Be ready when digital services go down. Bring your important contacts, records and backup plans together in one place.</p>
+        <div class="intro-features"><div><span aria-hidden="true">01</span><p><strong>Easy on your phone</strong>Type, copy and paste at your own pace.</p></div><div><span aria-hidden="true">02</span><p><strong>Private by design</strong>Your entries stay off the Internet.</p></div><div><span aria-hidden="true">03</span><p><strong>Ready without a connection</strong>Save the app offline. Print your exact PDF.</p></div></div>
+      </div>
+      <div class="welcome-card">
+        <span class="small-tag">ENCRYPTED ON THIS DEVICE</span>
+        <h2 id="gate-title">Create your private plan</h2>
+        <p id="gate-description">Choose a long, unique passphrase. It protects your saved plan and encrypted backups.</p>
+        <form id="gate-form" autocomplete="off">
+          <label for="gate-pass">Passphrase</label>
+          <div class="password-wrap"><input id="gate-pass" name="passphrase" type="password" autocomplete="new-password" required minlength="12" aria-describedby="pass-help"><button class="password-toggle" type="button" data-password="gate-pass" aria-label="Show passphrase" aria-pressed="false">Show</button></div>
+          <p id="pass-help" class="help">Use at least 12 characters, ideally several unrelated words. There is no passphrase recovery.</p>
+          <div id="confirm-wrap"><label for="gate-confirm">Confirm passphrase</label><input id="gate-confirm" type="password" autocomplete="new-password" required minlength="12"></div>
+          <p id="gate-error" class="error" role="alert"></p>
+          <button id="gate-submit" class="button primary full" type="submit">Create private plan <span aria-hidden="true">→</span></button>
+        </form>
+        <button id="gate-import" class="button text full">Restore an encrypted backup</button>
+        <p class="card-note">No account. No cloud saves. Your passphrase is never sent or saved.</p>
+      </div>
+    </section>
+
+    <section id="workspace" class="workspace" hidden aria-label="Household plan editor">
+      <aside class="sidebar">
+        <div class="sidebar-top"><span class="eyebrow">YOUR HOUSEHOLD PLAN</span><div class="progress-caption"><strong id="progress-label">0 of 133 filled</strong><span id="progress-percent">0%</span></div><progress id="progress" max="133" value="0" aria-label="Fields completed"></progress><p class="help">Fill what applies to your household.</p></div>
+        <nav id="steps" aria-label="Plan pages"></nav>
+        <div class="sidebar-foot"><span class="lock-symbol" aria-hidden="true">▣</span><div><strong>Only saved on this device</strong><p>Encrypted with your passphrase.</p></div></div>
+      </aside>
+      <div class="editor-column">
+        <div class="editor-topline"><span id="page-eyebrow" class="eyebrow">PAGE 1 OF 6</span><span id="save-status" role="status">Saved on this device</span></div>
+        <div class="editor-heading"><div><h1 id="page-title" tabindex="-1">Household & contacts</h1><p id="page-description"></p></div><button id="copy-page" class="button secondary small">Copy this page</button></div>
+        <form id="plan-form" autocomplete="off"></form>
+        <div class="page-navigation"><button id="previous-page" class="button secondary">← Previous</button><span id="page-counter">1 / 6</span><button id="next-page" class="button primary">Next page →</button></div>
+        <section class="tools-card" aria-labelledby="tools-title"><div><span class="eyebrow">KEEP IT WITH YOU</span><h2 id="tools-title">Ready for the unexpected</h2><p>Install the app for offline use or download a separate offline copy. Keep an encrypted backup in case browser storage is cleared.</p></div><div class="tool-buttons"><button id="offline-button" class="button secondary">Use app offline</button><button id="backup-button" class="button secondary">Download encrypted backup</button><button id="restore-button" class="button text">Restore a backup</button></div></section>
+      </div>
+      <div class="action-bar"><div><span class="action-title">Your information stays here.</span><span class="action-detail">PDF exports contain private information. Keep them secure.</span></div><div class="action-buttons"><button id="lock-button" class="button secondary">Save & lock</button><button id="pdf-button" class="button primary">Download filled PDF <span aria-hidden="true">↓</span></button></div></div>
+    </section>
+    <section id="offline-gate-tools" class="gate-tools" hidden><button id="gate-offline" class="button secondary">Get the offline app</button><a class="button text" href="./assets/template.pdf" download="blank-household-form.pdf">Download blank PDF</a></section>
+  </main>
+
+  <footer class="site-footer"><p>Adapted from the supplied Government Digital Disruption Checklist. An independent household planning tool.</p><button id="footer-privacy" class="text-button">How your privacy works</button></footer>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <input id="import-file" type="file" accept=".cyberplan,application/json" hidden>
+
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title"><div class="dialog-header"><h2 id="privacy-title">Your plan stays with you</h2><button class="icon-button" data-close="privacy-dialog" aria-label="Close privacy information">×</button></div><div class="dialog-content"><p><strong>Your form entries and passphrase are never uploaded.</strong> This app has no accounts, analytics, cloud database or remote PDF processing. GitHub serves the public app files and receives normal web request information, such as your IP address.</p><h3>Saved sessions</h3><p>Your saved plan is encrypted using AES-256-GCM. Your passphrase derives the key using PBKDF2-SHA256 (600,000 iterations and a random salt). The key stays in memory while unlocked; neither the key nor passphrase is saved. A signature alone would not provide this privacy.</p><p>Use a strong, unique passphrase. Anyone with that passphrase and the encrypted file can unlock it. Anyone using the unlocked app can read it. The app locks after five minutes of inactivity or after it has been in the background for one minute.</p><h3>Downloads and your device</h3><p>Encrypted backup files need your passphrase. Downloaded PDFs are <strong>not encrypted</strong>. Clipboard content, downloads and device backups follow your operating system’s settings and may sync if you have enabled that. Device malware or malicious browser extensions can defeat browser privacy protections.</p><p>Clearing browser storage can erase the saved plan. Keep an encrypted backup. There is no password reset or online recovery.</p><h3>Offline use</h3><p>After the app reports “Ready offline,” its files and blank PDF are cached on this device. You can install it on your home screen. The downloadable offline HTML contains only the empty app, never your completed plan.</p><button class="button primary full" data-close="privacy-dialog">Got it</button></div></dialog>
+
+  <dialog id="offline-dialog" aria-labelledby="offline-title"><div class="dialog-header"><h2 id="offline-title">Take the app offline</h2><button class="icon-button" data-close="offline-dialog" aria-label="Close offline instructions">×</button></div><div class="dialog-content"><p id="offline-detail">Checking this device’s offline cache…</p><div class="offline-options"><h3>On iPhone or iPad</h3><p>Open this page in Safari, tap Share, then “Add to Home Screen.” Open the installed app once while online and wait for “Ready offline.”</p><h3>On Android</h3><p>In Chrome, use the browser menu → “Install app” or “Add to Home screen.” Wait for “Ready offline” before disconnecting.</p></div><button id="install-button" class="button primary full" hidden>Install app</button><h3>Download a separate offline copy</h3><p>This single HTML file includes the app, PDF template and all libraries. Open it in a modern browser. Some mobile file viewers cannot run HTML apps; home-screen installation is recommended on phones.</p><a id="offline-download" class="button secondary full" href="./offline-app.html" download="in-case-of-cyberattack-offline.html">Download offline app</a><p class="help">The website, installed app and downloaded copy may have separate storage. Use an encrypted backup to move your plan between them.</p></div></dialog>
+
+  <dialog id="restore-dialog" aria-labelledby="restore-title"><div class="dialog-header"><h2 id="restore-title">Restore encrypted backup</h2><button class="icon-button" data-close="restore-dialog" aria-label="Cancel restore">×</button></div><div class="dialog-content"><p>Your backup is opened locally. Nothing is uploaded. After a successful unlock, this replaces the saved plan in this browser.</p><form id="restore-form"><label for="restore-pass">Backup passphrase</label><div class="password-wrap"><input id="restore-pass" type="password" autocomplete="off" required><button class="password-toggle" type="button" data-password="restore-pass" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div><p id="restore-error" class="error" role="alert"></p><button id="restore-submit" class="button primary full">Unlock & restore on this device</button></form></div></dialog>
+  <noscript><p class="error">JavaScript is required to fill and encrypt this plan. You can still download the blank PDF template.</p></noscript>
+</body>
+</html>

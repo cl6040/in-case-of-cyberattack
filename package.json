@@ -1,0 +1,13 @@
+{
+  "name": "in-case-of-cyberattack",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/crypto.test.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "devDependencies": { "@playwright/test": "1.58.2" }
+}

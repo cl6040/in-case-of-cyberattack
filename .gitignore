@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.cyberplan
+*-completed.pdf
+household-preparedness-plan.pdf
