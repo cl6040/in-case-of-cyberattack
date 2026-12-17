@@ -27,11 +27,6 @@ async function unlock(page) {
 async function downloaded(page, button, filename) {
   const wait = page.waitForEvent('download', { timeout: 30000 });
   await button.click();
-  if (await page.locator('#pdf-password-dialog').isVisible()) {
-    await page.locator('#pdf-pass').fill('private PDF export password');
-    await page.locator('#pdf-confirm').fill('private PDF export password');
-    await page.locator('#pdf-protected-submit').click();
-  }
   const file = await wait; await file.saveAs(resolve(results, filename)); return file;
 }
 try {
@@ -80,10 +75,7 @@ try {
   assert.equal(await page.locator('#field_001').inputValue(), expected.field_001);
   await page.locator('#field_001').fill('x'.repeat(1000));
   await page.locator('#pdf-button').click();
-  await page.locator('#pdf-pass').fill('private PDF export password');
-  await page.locator('#pdf-confirm').fill('private PDF export password');
-  await page.locator('#pdf-protected-submit').click(); await page.locator('#toast').getByText(/Shorten/).waitFor();
-  await page.locator('#pdf-password-dialog').getByRole('button', { name: 'Cancel PDF download' }).click();
+ await page.locator('#toast').getByText(/Shorten/).waitFor();
   assert.equal(await page.locator('#field_001').inputValue(), 'x'.repeat(1000));
   await page.locator('#field_001').fill('Дом семьи / Famille café');
   await downloaded(page, page.locator('#pdf-button'), 'unicode.pdf');
