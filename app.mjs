@@ -20,6 +20,7 @@ const sectionNotes = {
   '10. Official information and reporting sources': 'Include emergency, utility, financial and public health sources, local police, the Canadian Anti-Fraud Centre and the Canadian Centre for Cyber Security.',
   '14. Payment / transfer verification': 'If a payment appears to fail, do not repeat it immediately. Record it and verify the status through official channels.'
 };
+let sessionPassword = null;
 let schema, vault = null, values = Object.create(null), currentPage = 1;
 let savedEnvelope = null, pendingImport = null, lastActivity = Date.now(), hiddenAt = null;
 let saveTimer, toastTimer, saveQueue = Promise.resolve(), generation = 0, revision = 0, savedRevision = 0;
@@ -94,7 +95,6 @@ function showGate(message = '') {
 }
 function clearSensitiveUI() {
   $('plan-form').replaceChildren();
-  $('pdf-pass').value = ''; $('pdf-confirm').value = '';
   $('restore-pass').value = '';
   $('gate-pass').value = ''; $('gate-confirm').value = '';
   // Copy stays under user control. Do not read or overwrite the system clipboard.
@@ -138,7 +138,7 @@ async function lock(reason = '') {
   try {
     await queueSave();
     if (!storageAvailable) toast('Plan locked in memory. Browser storage is unavailable; download an encrypted backup after unlocking to keep it.', true);
-    generation++; vault = null; values = Object.create(null); revision = 0; savedRevision = 0;
+    generation++; vault = null; sessionPassword = null; values = Object.create(null); revision = 0; savedRevision = 0;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     pendingImport = null; clearSensitiveUI(); showGate(reason);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -268,15 +268,14 @@ async function setupOffline() {
     if (navigator.storage?.persisted && !await navigator.storage.persisted()) navigator.storage.persist?.().catch(() => {});
   } catch { updateOfflineStatus(); }
 }
-async function exportPdf(password) {
+async function exportPdf() {
   if (!vault || busy) return;
   busy = true; $('pdf-button').disabled = true; $('pdf-button').textContent = 'Preparing PDF…';
   try {
     await queueSave();
-    const pdf = await makePdf(schema, { ...values }, password);
-    $('pdf-password-dialog').close();
+    const pdf = await makePdf(schema, { ...values }, sessionPassword);
     download(pdf, 'household-preparedness-plan.pdf', 'application/pdf');
-    toast('Password-protected PDF downloaded using the original six-page template. Keep its password safe.');
+    toast('Password-protected PDF downloaded using the original six-page template. Open it with your saved-plan passphrase.');
   } catch (e) {
     if (e.fieldId) {
       const spec = schema.fields.find(f => f.id === e.fieldId);
@@ -313,6 +312,7 @@ function bindEvents() {
         vault = await newVault(passphrase); values = Object.create(null); currentPage = 1;
         await queueSave();
       }
+      sessionPassword = passphrase;
       $('gate-pass').value = ''; $('gate-confirm').value = ''; showWorkspace();
     } catch (err) {
       if (!savedEnvelope) vault = null;
@@ -340,21 +340,7 @@ function bindEvents() {
     copyText(lines.join('\n'));
   });
   $('lock-button').addEventListener('click', () => lock('Your plan is saved and locked on this device.'));
-  $('pdf-button').addEventListener('click', () => {
-    $('pdf-pass').value = ''; $('pdf-confirm').value = ''; $('pdf-password-error').textContent = '';
-    $('pdf-password-dialog').showModal();
-  });
-  $('pdf-password-dialog').addEventListener('close', () => { $('pdf-pass').value = ''; $('pdf-confirm').value = ''; });
-  $('pdf-password-form').addEventListener('submit', async e => {
-    e.preventDefault(); if (busy) return;
-    const password = $('pdf-pass').value;
-    if (password !== $('pdf-confirm').value || password.length < 12 || new TextEncoder().encode(password).length > 127) {
-      $('pdf-password-error').textContent = 'Passwords must match, contain at least 12 characters, and fit within 127 UTF-8 bytes.'; return;
-    }
-    $('pdf-protected-submit').disabled = true;
-    try { await exportPdf(password); }
-    finally { $('pdf-pass').value = ''; $('pdf-confirm').value = ''; $('pdf-protected-submit').disabled = false; }
-  });
+  $('pdf-button').addEventListener('click', exportPdf);
   $('backup-button').addEventListener('click', exportBackup);
   for (const id of ['gate-import', 'restore-button']) $(id).addEventListener('click', () => { $('import-file').value = ''; $('import-file').click(); });
   $('import-file').addEventListener('change', async () => {
@@ -379,6 +365,7 @@ function bindEvents() {
       generation++; vault = result.vault; values = clean; savedEnvelope = pendingImport;
       revision = 0; savedRevision = 0;
       currentPage = Number.isInteger(result.payload.page) && result.payload.page >= 1 && result.payload.page <= 6 ? result.payload.page : 1;
+      sessionPassword = $('restore-pass').value;
       $('restore-dialog').close(); showWorkspace(); toast('Backup restored locally. Nothing was uploaded.');
     } catch (err) { $('restore-error').textContent = err.message; }
     finally { busy = false; $('restore-submit').disabled = false; }
@@ -404,7 +391,7 @@ function bindEvents() {
     if (e.key !== STORAGE_KEY || !e.newValue) return;
     // Another tab has saved a plan. Avoid silently overwriting that tab’s newer plan.
     if (vault) {
-      clearTimeout(saveTimer); generation++; vault = null; values = Object.create(null); clearSensitiveUI();
+      clearTimeout(saveTimer); generation++; vault = null; sessionPassword = null; values = Object.create(null); clearSensitiveUI();
       for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
       pendingImport = null;
     }

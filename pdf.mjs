@@ -30,7 +30,7 @@ function fitSize(text, font, spec) {
   throw e;
 }
 export async function makePdf(schema, values, password) {
-  if (typeof password !== 'string' || password.length < 12 || new TextEncoder().encode(password).length > 127) throw new Error('Use a PDF password of at least 12 characters and no more than 127 UTF-8 bytes.');
+  if (typeof password !== 'string' || password.length < 12) throw new Error('Use a PDF password of at least 12 characters.');
   const { PDFDocument, StandardFonts } = globalThis.PDFLib;
   const doc = await PDFDocument.load(pdfTemplate.slice());
   const form = doc.getForm();

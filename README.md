@@ -7,7 +7,7 @@ A mobile-friendly, offline household preparedness planner, adapted from the supp
 1. Open the website and create a long, unique passphrase (at least 12 characters).
 2. Type or paste information into the six sections. Normal phone text selection works, and each text field has a Copy button.
 3. Changes are encrypted and saved in this browser. Use **Save & lock** before handing your device to someone else. Unlock with the same passphrase to resume.
-4. Choose **Download filled PDF** to download the original template populated with your entries and checkboxes. The downloaded PDF remains editable in a PDF reader. PDF exports are password protected using AES-256 revision 6 encryption. Choose and confirm a separate PDF password at download time; it is never stored.
+4. Choose **Download filled PDF** to download the original template populated with your entries and checkboxes. The downloaded PDF remains editable in a PDF reader. PDF exports are password protected using AES-256 revision 6 encryption. PDFs automatically use the same passphrase as the saved session. The passphrase is held only in memory while unlocked and cleared on lock; it is never persisted or uploaded.
 5. Download an **encrypted backup** periodically. A backup can be restored locally with its passphrase, including on another device you choose.
 
 All 133 PDF text fields and checkboxes are mapped in `schema.json`. Text that cannot fit at a readable size is flagged before export, never silently truncated. A bundled Unicode font supports many additional scripts; unsupported characters produce a clear message rather than disappearing.
@@ -28,7 +28,7 @@ Saved sessions and downloaded `.cyberplan` backups use:
 
 - AES-256-GCM with a new random 96-bit IV for each save and authenticated format context.
 - PBKDF2-SHA256 with 600,000 iterations and a random 128-bit salt for each new vault.
-- A non-extractable key held only in JavaScript memory while unlocked. Neither the key nor passphrase is persisted.
+- A non-extractable key and the session passphrase held only in JavaScript memory while unlocked. The passphrase is needed for PDF exports using the same password. Both are cleared on lock; neither is persisted.
 - An authenticated, versioned envelope. Corrupted data, incorrect passphrases and unsupported backup formats are rejected.
 - No cleartext form entries in localStorage, IndexedDB, service-worker caches, URLs or logs.
 - Automatic locking after five minutes without activity or one minute in the background. Sensitive editor DOM is removed when locked.
@@ -41,7 +41,7 @@ This is **encryption**, not a digital signature. A signature by itself verifies 
 
 The saved plan is protected at rest, not while an authorized user has it unlocked. Someone with the passphrase and encrypted file can decrypt it. Device malware, browser extensions, a compromised app update or a compromised device can defeat browser protections. This has not received an independent security audit.
 
-Exported PDFs require the PDF password chosen at export. There is no recovery for a forgotten PDF password. Clipboard contents, downloads and OS backups follow device settings and may sync if the user has enabled that. Static sites hosted under the same GitHub Pages origin share browser-origin privileges; encryption protects stored ciphertext, but a custom domain dedicated to this app is preferable when stronger origin isolation is needed. Do not use a shared passphrase across unrelated sites.
+Exported PDFs require the saved-session passphrase used when the PDF was exported. There is no recovery for a forgotten PDF password. Clipboard contents, downloads and OS backups follow device settings and may sync if the user has enabled that. Static sites hosted under the same GitHub Pages origin share browser-origin privileges; encryption protects stored ciphertext, but a custom domain dedicated to this app is preferable when stronger origin isolation is needed. Do not use a shared passphrase across unrelated sites.
 
 If localStorage is blocked, the plan can still be edited and encrypted in memory, but it will not survive closing the page. The UI warns the user to download an encrypted backup. Clearing browser storage can delete saved plans; deleting the app does not delete previously downloaded PDFs or backups.
 
