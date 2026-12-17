@@ -7,7 +7,7 @@ A mobile-friendly, offline household preparedness planner, adapted from the supp
 1. Open the website and create a long, unique passphrase (at least 12 characters).
 2. Type or paste information into the six sections. Normal phone text selection works, and each text field has a Copy button.
 3. Changes are encrypted and saved in this browser. Use **Save & lock** before handing your device to someone else. Unlock with the same passphrase to resume.
-4. Choose **Download filled PDF** to download the original template populated with your entries and checkboxes. The downloaded PDF remains editable in a PDF reader. It is **not encrypted**.
+4. Choose **Download filled PDF** to download the original template populated with your entries and checkboxes. The downloaded PDF remains editable in a PDF reader. PDF exports are password protected using AES-256 revision 6 encryption. Choose and confirm a separate PDF password at download time; it is never stored.
 5. Download an **encrypted backup** periodically. A backup can be restored locally with its passphrase, including on another device you choose.
 
 All 133 PDF text fields and checkboxes are mapped in `schema.json`. Text that cannot fit at a readable size is flagged before export, never silently truncated. A bundled Unicode font supports many additional scripts; unsupported characters produce a clear message rather than disappearing.
@@ -41,7 +41,7 @@ This is **encryption**, not a digital signature. A signature by itself verifies 
 
 The saved plan is protected at rest, not while an authorized user has it unlocked. Someone with the passphrase and encrypted file can decrypt it. Device malware, browser extensions, a compromised app update or a compromised device can defeat browser protections. This has not received an independent security audit.
 
-Exported PDFs are unencrypted. Clipboard contents, downloads and OS backups follow device settings and may sync if the user has enabled that. Static sites hosted under the same GitHub Pages origin share browser-origin privileges; encryption protects stored ciphertext, but a custom domain dedicated to this app is preferable when stronger origin isolation is needed. Do not use a shared passphrase across unrelated sites.
+Exported PDFs require the PDF password chosen at export. There is no recovery for a forgotten PDF password. Clipboard contents, downloads and OS backups follow device settings and may sync if the user has enabled that. Static sites hosted under the same GitHub Pages origin share browser-origin privileges; encryption protects stored ciphertext, but a custom domain dedicated to this app is preferable when stronger origin isolation is needed. Do not use a shared passphrase across unrelated sites.
 
 If localStorage is blocked, the plan can still be edited and encrypted in memory, but it will not survive closing the page. The UI warns the user to download an encrypted backup. Clearing browser storage can delete saved plans; deleting the app does not delete previously downloaded PDFs or backups.
 
@@ -77,4 +77,4 @@ Expected URL: https://cl6040.github.io/in-case-of-cyberattack/
 
 `assets/template.pdf` is the blank fillable form created for this project. Its six-page design and field positions are preserved in every exported PDF. The checklist is an informational source; this independent tool is not an official government service.
 
-Bundled dependencies: pdf-lib 1.17.1 (MIT), @pdf-lib/fontkit 1.1.1 (MIT), and DejaVu Sans (Bitstream Vera/Arev font permissions). License texts are included under `vendor/` and `assets/`. The application source is licensed under MIT; third-party assets retain their own licenses.
+Bundled dependencies: pdf-lib 1.17.1 (MIT) and @libpdf/core 0.5.3 (MIT, with Apache-2.0 fontbox components), @pdf-lib/fontkit 1.1.1 (MIT), and DejaVu Sans (Bitstream Vera/Arev font permissions). License texts are included under `vendor/` and `assets/`. The application source is licensed under MIT; third-party assets retain their own licenses.

@@ -94,6 +94,7 @@ function showGate(message = '') {
 }
 function clearSensitiveUI() {
   $('plan-form').replaceChildren();
+  $('pdf-pass').value = ''; $('pdf-confirm').value = '';
   $('restore-pass').value = '';
   $('gate-pass').value = ''; $('gate-confirm').value = '';
   // Copy stays under user control. Do not read or overwrite the system clipboard.
@@ -267,14 +268,15 @@ async function setupOffline() {
     if (navigator.storage?.persisted && !await navigator.storage.persisted()) navigator.storage.persist?.().catch(() => {});
   } catch { updateOfflineStatus(); }
 }
-async function exportPdf() {
+async function exportPdf(password) {
   if (!vault || busy) return;
   busy = true; $('pdf-button').disabled = true; $('pdf-button').textContent = 'Preparing PDF…';
   try {
     await queueSave();
-    const pdf = await makePdf(schema, { ...values });
+    const pdf = await makePdf(schema, { ...values }, password);
+    $('pdf-password-dialog').close();
     download(pdf, 'household-preparedness-plan.pdf', 'application/pdf');
-    toast('PDF downloaded using the original six-page template. This PDF is not encrypted; keep it secure.');
+    toast('Password-protected PDF downloaded using the original six-page template. Keep its password safe.');
   } catch (e) {
     if (e.fieldId) {
       const spec = schema.fields.find(f => f.id === e.fieldId);
@@ -338,7 +340,21 @@ function bindEvents() {
     copyText(lines.join('\n'));
   });
   $('lock-button').addEventListener('click', () => lock('Your plan is saved and locked on this device.'));
-  $('pdf-button').addEventListener('click', exportPdf);
+  $('pdf-button').addEventListener('click', () => {
+    $('pdf-pass').value = ''; $('pdf-confirm').value = ''; $('pdf-password-error').textContent = '';
+    $('pdf-password-dialog').showModal();
+  });
+  $('pdf-password-dialog').addEventListener('close', () => { $('pdf-pass').value = ''; $('pdf-confirm').value = ''; });
+  $('pdf-password-form').addEventListener('submit', async e => {
+    e.preventDefault(); if (busy) return;
+    const password = $('pdf-pass').value;
+    if (password !== $('pdf-confirm').value || password.length < 12 || new TextEncoder().encode(password).length > 127) {
+      $('pdf-password-error').textContent = 'Passwords must match, contain at least 12 characters, and fit within 127 UTF-8 bytes.'; return;
+    }
+    $('pdf-protected-submit').disabled = true;
+    try { await exportPdf(password); }
+    finally { $('pdf-pass').value = ''; $('pdf-confirm').value = ''; $('pdf-protected-submit').disabled = false; }
+  });
   $('backup-button').addEventListener('click', exportBackup);
   for (const id of ['gate-import', 'restore-button']) $(id).addEventListener('click', () => { $('import-file').value = ''; $('import-file').click(); });
   $('import-file').addEventListener('change', async () => {

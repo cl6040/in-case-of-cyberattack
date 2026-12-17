@@ -29,7 +29,8 @@ function fitSize(text, font, spec) {
   e.fieldId = spec.id;
   throw e;
 }
-export async function makePdf(schema, values) {
+export async function makePdf(schema, values, password) {
+  if (typeof password !== 'string' || password.length < 12 || new TextEncoder().encode(password).length > 127) throw new Error('Use a PDF password of at least 12 characters and no more than 127 UTF-8 bytes.');
   const { PDFDocument, StandardFonts } = globalThis.PDFLib;
   const doc = await PDFDocument.load(pdfTemplate.slice());
   const form = doc.getForm();
@@ -61,5 +62,7 @@ export async function makePdf(schema, values) {
   doc.setTitle('Digital Disruption Household Preparedness Form');
   doc.setSubject('Completed locally on your device');
   // Retain the fields so the downloaded PDF can still be edited in a PDF reader.
-  return doc.save();
+  const protectedDoc = await globalThis.PDFProtect.PDF.load(await doc.save());
+  protectedDoc.setProtection({ userPassword: password, ownerPassword: password, algorithm: 'AES-256' });
+  return protectedDoc.save();
 }
