@@ -94,6 +94,7 @@ function showGate(message = '') {
   $('gate-submit').disabled = false;
 }
 function clearSensitiveUI() {
+  for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
   $('plan-form').replaceChildren();
   $('restore-pass').value = '';
   $('gate-pass').value = ''; $('gate-confirm').value = '';
@@ -133,7 +134,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => queueSave().catch(e => toast(e.message, true)), 650);
 }
 async function lock(reason = '') {
-  if (!vault || locking) return;
+  if (!vault || locking || busy) return;
   locking = true;
   try {
     await queueSave();
@@ -342,6 +343,43 @@ function bindEvents() {
   $('lock-button').addEventListener('click', () => lock('Your plan is saved and locked on this device.'));
   $('pdf-button').addEventListener('click', exportPdf);
   $('backup-button').addEventListener('click', exportBackup);
+  $('change-password-button').addEventListener('click', () => {
+    if (!vault || busy) return;
+    for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
+    $('change-error').textContent = '';
+    $('change-password-dialog').showModal();
+  });
+  $('change-password-dialog').addEventListener('close', () => {
+    for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
+  });
+  $('change-password-dialog').addEventListener('cancel', e => { if ($('change-submit').disabled) e.preventDefault(); });
+  $('change-password-form').addEventListener('submit', async e => {
+    e.preventDefault(); if (!vault || busy) return;
+    const password = $('change-new').value;
+    if ($('change-current').value !== sessionPassword) { $('change-error').textContent = 'The current passphrase is incorrect.'; return; }
+    if (password.length < 12 || password !== $('change-confirm').value || password === sessionPassword) {
+      $('change-error').textContent = 'Choose a different passphrase with at least 12 characters, and enter it identically in both new-passphrase fields.'; return;
+    }
+    busy = true; $('change-submit').disabled = true; $('change-error').textContent = '';
+    const closeButton = document.querySelector('[data-close="change-password-dialog"]');
+    closeButton.disabled = true;
+    const expectedGeneration = generation;
+    try {
+      clearTimeout(saveTimer); await saveQueue.catch(() => {});
+      if (!storageAvailable) throw new Error('Device storage is unavailable. Download an encrypted backup before closing; a saved passphrase cannot be changed until storage is available.');
+      const nextVault = await newVault(password);
+      const nextEnvelope = await seal(snapshot(), nextVault);
+      if (!vault || generation !== expectedGeneration) throw new Error('The plan changed or locked in another tab. Unlock the latest saved copy and try again.');
+      // Write atomically before replacing the working key. On failure the old
+      // passphrase, saved envelope and editable plan remain usable.
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextEnvelope));
+      generation++; vault = nextVault; savedEnvelope = nextEnvelope; sessionPassword = password;
+      savedRevision = revision; status('Saved on this device');
+      $('change-password-dialog').close();
+      toast('Passphrase changed. Future PDFs and backups use the new passphrase. Existing downloads keep their original passwords.');
+    } catch (err) { $('change-error').textContent = err.message || 'Could not save the new passphrase. Your previous passphrase still works.'; }
+    finally { busy = false; $('change-submit').disabled = false; closeButton.disabled = false; }
+  });
   for (const id of ['gate-import', 'restore-button']) $(id).addEventListener('click', () => { $('import-file').value = ''; $('import-file').click(); });
   $('import-file').addEventListener('change', async () => {
     const file = $('import-file').files[0]; if (!file) return;

@@ -78,3 +78,7 @@ Expected URL: https://cl6040.github.io/in-case-of-cyberattack/
 `assets/template.pdf` is the blank fillable form created for this project. Its six-page design and field positions are preserved in every exported PDF. The checklist is an informational source; this independent tool is not an official government service.
 
 Bundled dependencies: pdf-lib 1.17.1 (MIT) and @libpdf/core 0.5.3 (MIT, with Apache-2.0 fontbox components), @pdf-lib/fontkit 1.1.1 (MIT), and DejaVu Sans (Bitstream Vera/Arev font permissions). License texts are included under `vendor/` and `assets/`. The application source is licensed under MIT; third-party assets retain their own licenses.
+
+## Change the saved-session passphrase
+
+While unlocked, select **Change passphrase** in the tools below the form. Enter the current passphrase and confirm a new one with at least 12 characters. The app derives a fresh key with a fresh salt and re-encrypts the plan locally, replacing the saved vault only after the write succeeds. Future PDFs and encrypted backups use the new passphrase. Existing PDFs and backup files keep their previous passwords; download a fresh backup after changing it.

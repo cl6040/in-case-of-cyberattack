@@ -728,6 +728,7 @@ function showGate(message = '') {
   $('gate-submit').disabled = false;
 }
 function clearSensitiveUI() {
+  for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
   $('plan-form').replaceChildren();
   $('restore-pass').value = '';
   $('gate-pass').value = ''; $('gate-confirm').value = '';
@@ -767,7 +768,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => queueSave().catch(e => toast(e.message, true)), 650);
 }
 async function lock(reason = '') {
-  if (!vault || locking) return;
+  if (!vault || locking || busy) return;
   locking = true;
   try {
     await queueSave();
@@ -976,6 +977,43 @@ function bindEvents() {
   $('lock-button').addEventListener('click', () => lock('Your plan is saved and locked on this device.'));
   $('pdf-button').addEventListener('click', exportPdf);
   $('backup-button').addEventListener('click', exportBackup);
+  $('change-password-button').addEventListener('click', () => {
+    if (!vault || busy) return;
+    for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
+    $('change-error').textContent = '';
+    $('change-password-dialog').showModal();
+  });
+  $('change-password-dialog').addEventListener('close', () => {
+    for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
+  });
+  $('change-password-dialog').addEventListener('cancel', e => { if ($('change-submit').disabled) e.preventDefault(); });
+  $('change-password-form').addEventListener('submit', async e => {
+    e.preventDefault(); if (!vault || busy) return;
+    const password = $('change-new').value;
+    if ($('change-current').value !== sessionPassword) { $('change-error').textContent = 'The current passphrase is incorrect.'; return; }
+    if (password.length < 12 || password !== $('change-confirm').value || password === sessionPassword) {
+      $('change-error').textContent = 'Choose a different passphrase with at least 12 characters, and enter it identically in both new-passphrase fields.'; return;
+    }
+    busy = true; $('change-submit').disabled = true; $('change-error').textContent = '';
+    const closeButton = document.querySelector('[data-close="change-password-dialog"]');
+    closeButton.disabled = true;
+    const expectedGeneration = generation;
+    try {
+      clearTimeout(saveTimer); await saveQueue.catch(() => {});
+      if (!storageAvailable) throw new Error('Device storage is unavailable. Download an encrypted backup before closing; a saved passphrase cannot be changed until storage is available.');
+      const nextVault = await newVault(password);
+      const nextEnvelope = await seal(snapshot(), nextVault);
+      if (!vault || generation !== expectedGeneration) throw new Error('The plan changed or locked in another tab. Unlock the latest saved copy and try again.');
+      // Write atomically before replacing the working key. On failure the old
+      // passphrase, saved envelope and editable plan remain usable.
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextEnvelope));
+      generation++; vault = nextVault; savedEnvelope = nextEnvelope; sessionPassword = password;
+      savedRevision = revision; status('Saved on this device');
+      $('change-password-dialog').close();
+      toast('Passphrase changed. Future PDFs and backups use the new passphrase. Existing downloads keep their original passwords.');
+    } catch (err) { $('change-error').textContent = err.message || 'Could not save the new passphrase. Your previous passphrase still works.'; }
+    finally { busy = false; $('change-submit').disabled = false; closeButton.disabled = false; }
+  });
   for (const id of ['gate-import', 'restore-button']) $(id).addEventListener('click', () => { $('import-file').value = ''; $('import-file').click(); });
   $('import-file').addEventListener('change', async () => {
     const file = $('import-file').files[0]; if (!file) return;
@@ -1100,7 +1138,7 @@ init();
         <div class="editor-heading"><div><h1 id="page-title" tabindex="-1">Household & contacts</h1><p id="page-description"></p></div><button id="copy-page" class="button secondary small">Copy this page</button></div>
         <form id="plan-form" autocomplete="off"></form>
         <div class="page-navigation"><button id="previous-page" class="button secondary">← Previous</button><span id="page-counter">1 / 6</span><button id="next-page" class="button primary">Next page →</button></div>
-        <section class="tools-card" aria-labelledby="tools-title"><div><span class="eyebrow">KEEP IT WITH YOU</span><h2 id="tools-title">Ready for the unexpected</h2><p>Install the app for offline use or download a separate offline copy. Keep an encrypted backup in case browser storage is cleared.</p></div><div class="tool-buttons"><button id="offline-button" class="button secondary">Use app offline</button><button id="backup-button" class="button secondary">Download encrypted backup</button><button id="restore-button" class="button text">Restore a backup</button></div></section>
+        <section class="tools-card" aria-labelledby="tools-title"><div><span class="eyebrow">KEEP IT WITH YOU</span><h2 id="tools-title">Ready for the unexpected</h2><p>Install the app for offline use or download a separate offline copy. Keep an encrypted backup in case browser storage is cleared.</p></div><div class="tool-buttons"><button id="offline-button" class="button secondary">Use app offline</button><button id="backup-button" class="button secondary">Download encrypted backup</button><button id="change-password-button" class="button secondary">Change passphrase</button><button id="restore-button" class="button text">Restore a backup</button></div></section>
       </div>
       <div class="action-bar"><div><span class="action-title">Your information stays here.</span><span class="action-detail">PDF exports use your saved-plan passphrase.</span></div><div class="action-buttons"><button id="lock-button" class="button secondary">Save & lock</button><button id="pdf-button" class="button primary">Download filled PDF <span aria-hidden="true">↓</span></button></div></div>
     </section>
@@ -1115,6 +1153,7 @@ init();
 
   <dialog id="offline-dialog" aria-labelledby="offline-title"><div class="dialog-header"><h2 id="offline-title">Take the app offline</h2><button class="icon-button" data-close="offline-dialog" aria-label="Close offline instructions">×</button></div><div class="dialog-content"><p id="offline-detail">Checking this device’s offline cache…</p><div class="offline-options"><h3>On iPhone or iPad</h3><p>Open this page in Safari, tap Share, then “Add to Home Screen.” Open the installed app once while online and wait for “Ready offline.”</p><h3>On Android</h3><p>In Chrome, use the browser menu → “Install app” or “Add to Home screen.” Wait for “Ready offline” before disconnecting.</p></div><button id="install-button" class="button primary full" hidden>Install app</button><h3>Download a separate offline copy</h3><p>This single HTML file includes the app, PDF template and all libraries. Open it in a modern browser. Some mobile file viewers cannot run HTML apps; home-screen installation is recommended on phones.</p><a id="offline-download" class="button secondary full" href="./offline-app.html" download="in-case-of-cyberattack-offline.html">Download offline app</a><p class="help">The website, installed app and downloaded copy may have separate storage. Use an encrypted backup to move your plan between them.</p></div></dialog>
 
+  <dialog id="change-password-dialog" aria-labelledby="change-password-title"><div class="dialog-header"><h2 id="change-password-title">Change saved-plan passphrase</h2><button class="icon-button" data-close="change-password-dialog" aria-label="Cancel passphrase change">×</button></div><div class="dialog-content"><p>Your plan will be re-encrypted on this device. Future PDFs and encrypted backups use the new passphrase. Existing PDFs and backup files keep their original passwords. Download a new encrypted backup after this change.</p><form id="change-password-form"><label for="change-current">Current passphrase</label><input id="change-current" type="password" autocomplete="current-password" required><label for="change-new">New passphrase</label><input id="change-new" type="password" autocomplete="new-password" minlength="12" required><label for="change-confirm">Confirm new passphrase</label><input id="change-confirm" type="password" autocomplete="new-password" minlength="12" required><p id="change-error" class="error" role="alert"></p><button id="change-submit" class="button primary full">Change passphrase & save</button></form></div></dialog>
   <dialog id="restore-dialog" aria-labelledby="restore-title"><div class="dialog-header"><h2 id="restore-title">Restore encrypted backup</h2><button class="icon-button" data-close="restore-dialog" aria-label="Cancel restore">×</button></div><div class="dialog-content"><p>Your backup is opened locally. Nothing is uploaded. After a successful unlock, this replaces the saved plan in this browser.</p><form id="restore-form"><label for="restore-pass">Backup passphrase</label><div class="password-wrap"><input id="restore-pass" type="password" autocomplete="off" required><button class="password-toggle" type="button" data-password="restore-pass" aria-label="Show backup passphrase" aria-pressed="false">Show</button></div><p id="restore-error" class="error" role="alert"></p><button id="restore-submit" class="button primary full">Unlock & restore on this device</button></form></div></dialog>
   <noscript><p class="error">JavaScript is required to fill and encrypt this plan. You can still download the blank PDF template.</p></noscript>
 </body>
