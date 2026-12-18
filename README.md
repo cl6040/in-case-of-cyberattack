@@ -82,3 +82,13 @@ Bundled dependencies: pdf-lib 1.17.1 (MIT) and @libpdf/core 0.5.3 (MIT, with Apa
 ## Change the saved-session passphrase
 
 While unlocked, select **Change passphrase** in the tools below the form. Enter the current passphrase and confirm a new one with at least 12 characters. The app derives a fresh key with a fresh salt and re-encrypts the plan locally, replacing the saved vault only after the write succeeds. Future PDFs and encrypted backups use the new passphrase. Existing PDFs and backup files keep their previous passwords; download a fresh backup after changing it.
+
+## Delete a saved plan
+
+Choose **Delete saved plan** while unlocked, or on the locked welcome screen. Type DELETE and confirm. The app removes its encrypted vault from this browser’s localStorage, discards pending saves, clears the unlocked plan, keys and document review, and clears other open tabs via storage events. Cancel leaves everything intact. This does not erase downloaded PDFs, encrypted backups, OS backups, clipboard contents or other devices/browsers, and is not a claim of forensic erasure.
+
+## Import from documents
+
+Choose **Import from a document**. Text PDFs (up to 20 pages), TXT/CSV and PNG/JPEG/WebP images (up to 15 MB) are processed locally. English OCR uses bundled Tesseract.js 6.0.1 and Tesseract.js-core, plus English traineddata; no remote OCR service is used. Scanned PDFs must be imported as individual page images. Review and edit provider, account/policy reference and contact suggestions, choose a destination section/row, and explicitly approve replacing existing values. Only selected reviewed fields enter the encrypted plan. Original documents and extracted text are held temporarily in memory, never cached, saved or uploaded, and cleared on closing import, locking or deletion. Other details can be copied from the extracted text into form fields. Extraction uses deterministic patterns, may be inaccurate, and never executes document instructions.
+
+OCR licenses (Apache-2.0) are included in vendor/document-ocr-LICENSE.txt. The standalone offline HTML includes the OCR worker, WASM engine and English model. Its larger download contains only public app resources, not user documents.

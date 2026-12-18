@@ -1,5 +1,6 @@
 import { newVault, seal, unseal, validateEnvelope, fromBase64 } from './crypto.mjs';
 import { configurePdf, makePdf } from './pdf.mjs';
+import { extractLocalDocument, suggestDocumentFields, cancelDocumentExtraction } from './documents.mjs';
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'in-case-of-cyberattack.encrypted-plan.v1';
@@ -21,6 +22,7 @@ const sectionNotes = {
   '14. Payment / transfer verification': 'If a payment appears to fail, do not repeat it immediately. Record it and verify the status through official channels.'
 };
 let sessionPassword = null;
+let documentRequest = 0;
 let schema, vault = null, values = Object.create(null), currentPage = 1;
 let savedEnvelope = null, pendingImport = null, lastActivity = Date.now(), hiddenAt = null;
 let saveTimer, toastTimer, saveQueue = Promise.resolve(), generation = 0, revision = 0, savedRevision = 0;
@@ -94,11 +96,38 @@ function showGate(message = '') {
   $('gate-submit').disabled = false;
 }
 function clearSensitiveUI() {
+  clearDocumentReview();
   for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
   $('plan-form').replaceChildren();
   $('restore-pass').value = '';
   $('gate-pass').value = ''; $('gate-confirm').value = '';
   // Copy stays under user control. Do not read or overwrite the system clipboard.
+}
+function clearDocumentReview() {
+  documentRequest++;
+  cancelDocumentExtraction();
+  for (const id of ['document-file', 'document-pass', 'document-text', 'document-provider', 'document-reference', 'document-contact']) $(id).value = '';
+  $('document-results').hidden = true; $('document-status').textContent = '';
+  $('document-existing').textContent = '';
+  $('document-replace').checked = false;
+  $('document-file').disabled = false;
+}
+function documentDestination() {
+  const type = $('document-target').value, row = +$('document-row').value;
+  const config = { utility: [69, 5, 4], bank: [44, 4, 3], insurance: [56, 3, 3], contact: [22, 4, 2] }[type];
+  const base = config[0] + (Math.min(row, config[1]) - 1) * 3;
+  return { page: config[2], ids: [0, 1, 2].map(i => `field_${String(base + i).padStart(3, '0')}`) };
+}
+function updateDocumentDestination() {
+  const max = { utility: 5, bank: 4, insurance: 3, contact: 4 }[$('document-target').value];
+  for (const option of $('document-row').options) option.disabled = +option.value > max;
+  if (+$('document-row').value > max) $('document-row').value = '1';
+  const dest = documentDestination();
+  const fields = ['provider', 'reference', 'contact'];
+  const existing = dest.ids.filter((id, i) => $(`document-use-${fields[i]}`).checked && values[id]?.trim());
+  $('document-existing').textContent = existing.length ? 'This will replace selected fields in this row. Existing values: ' + dest.ids.map(id => values[id] || '(blank)').join(' ; ') : 'Selected fields will be added to this row. Existing unselected fields are kept.';
+  $('document-replace-wrap').hidden = !existing.length;
+  $('document-apply').disabled = !!existing.length && !$('document-replace').checked;
 }
 function showWorkspace() {
   document.body.classList.add('workspace-open');
@@ -116,7 +145,10 @@ function queueSave() {
     const envelope = await seal(data, usingVault);
     if (generation !== usingGeneration) return;
     if (storageAvailable) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope)); }
+      try {
+        if (savedEnvelope && localStorage.getItem(STORAGE_KEY) !== JSON.stringify(savedEnvelope)) throw new Error('The saved plan changed in another tab.');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
+      }
       catch {
         storageAvailable = false;
         toast('Device storage is full or unavailable. Your plan is held in memory; download an encrypted backup before closing.', true);
@@ -323,7 +355,7 @@ function bindEvents() {
   $('plan-form').addEventListener('submit', e => e.preventDefault());
   for (const id of ['privacy-button', 'footer-privacy']) $(id).addEventListener('click', () => $('privacy-dialog').showModal());
   for (const id of ['offline-button', 'gate-offline']) $(id).addEventListener('click', () => { updateOfflineStatus(); $('offline-dialog').showModal(); });
-  for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => $(b.dataset.close).close());
+  for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => { if (b.dataset.close === 'document-dialog') clearDocumentReview(); $(b.dataset.close).close(); });
   for (const b of document.querySelectorAll('[data-password]')) b.addEventListener('click', () => {
     const field = $(b.dataset.password), show = field.type === 'password';
     field.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} passphrase`);
@@ -343,6 +375,65 @@ function bindEvents() {
   $('lock-button').addEventListener('click', () => lock('Your plan is saved and locked on this device.'));
   $('pdf-button').addEventListener('click', exportPdf);
   $('backup-button').addEventListener('click', exportBackup);
+  for (const id of ['delete-plan-button', 'gate-delete-plan']) $(id).addEventListener('click', () => {
+    if (busy) return;
+    $('delete-confirm').value = ''; $('delete-submit').disabled = true; $('delete-error').textContent = '';
+    $('delete-plan-dialog').showModal();
+  });
+  $('delete-confirm').addEventListener('input', () => { $('delete-submit').disabled = $('delete-confirm').value !== 'DELETE'; });
+  $('delete-plan-dialog').addEventListener('close', () => { $('delete-confirm').value = ''; });
+  $('delete-plan-form').addEventListener('submit', async e => {
+    e.preventDefault(); if (busy || $('delete-confirm').value !== 'DELETE') return;
+    busy = true; $('delete-submit').disabled = true;
+    try {
+      clearTimeout(saveTimer); generation++; await saveQueue.catch(() => {});
+      localStorage.removeItem(STORAGE_KEY);
+      vault = null; sessionPassword = null; values = Object.create(null); savedEnvelope = null; pendingImport = null;
+      revision = savedRevision = 0; currentPage = 1; clearSensitiveUI();
+      for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+      showGate('Your saved plan has been deleted from this browser. Downloaded files and device backups have not been removed.');
+      updateProgress(); window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch { $('delete-error').textContent = 'The browser did not allow deletion. Your plan has not been cleared; use your browser’s site-data settings to remove this app’s saved data.'; }
+    finally { busy = false; $('delete-submit').disabled = $('delete-confirm').value !== 'DELETE'; }
+  });
+  $('document-button').addEventListener('click', () => {
+    if (!vault || busy) return;
+    clearDocumentReview(); $('document-dialog').showModal();
+  });
+  $('document-dialog').addEventListener('close', clearDocumentReview);
+  $('document-file').addEventListener('change', async () => {
+    const file = $('document-file').files[0]; if (!file || !vault) return;
+    cancelDocumentExtraction(); const documentGeneration = generation;
+    const request = ++documentRequest;
+    $('document-results').hidden = true; $('document-status').textContent = 'Reading only on this device…';
+    $('document-file').disabled = true;
+    try {
+      const text = await extractLocalDocument(file, $('document-pass').value, message => { $('document-status').textContent = message; });
+      if (!text || !vault || generation !== documentGeneration || request !== documentRequest || !$('document-dialog').open) return;
+      $('document-text').value = text;
+      const suggested = suggestDocumentFields(text);
+      for (const field of ['provider', 'reference', 'contact']) {
+        $(`document-${field}`).value = suggested[field]; $(`document-use-${field}`).checked = !!suggested[field];
+      }
+      $('document-replace').checked = false; $('document-results').hidden = false;
+      $('document-status').textContent = 'Read locally. Review every suggestion before adding it.';
+      updateDocumentDestination();
+    } catch (err) {
+      if (vault && generation === documentGeneration && request === documentRequest && $('document-dialog').open) $('document-status').textContent = err.message || 'Could not read the document. Try a text PDF or a clearer image.';
+    } finally { if (request === documentRequest) { $('document-file').disabled = false; $('document-file').value = ''; $('document-pass').value = ''; } }
+  });
+  for (const id of ['document-target', 'document-row', 'document-use-provider', 'document-use-reference', 'document-use-contact', 'document-replace']) $(id).addEventListener('change', updateDocumentDestination);
+  $('document-apply').addEventListener('click', () => {
+    if (!vault || busy) return;
+    updateDocumentDestination(); if ($('document-apply').disabled) return;
+    const dest = documentDestination(); let count = 0;
+    ['provider', 'reference', 'contact'].forEach((field, i) => {
+      if ($(`document-use-${field}`).checked) { values[dest.ids[i]] = $(`document-${field}`).value; count++; }
+    });
+    if (!count) { $('document-status').textContent = 'Select at least one field to add.'; return; }
+    scheduleSave(); clearDocumentReview(); $('document-dialog').close(); goToPage(dest.page);
+    toast('Reviewed fields added to the plan. The source document was not saved or uploaded.');
+  });
   $('change-password-button').addEventListener('click', () => {
     if (!vault || busy) return;
     for (const id of ['change-current', 'change-new', 'change-confirm']) $(id).value = '';
@@ -426,7 +517,13 @@ function bindEvents() {
     if ((vault && revision !== savedRevision) || (savedEnvelope && !storageAvailable)) { e.preventDefault(); e.returnValue = ''; }
   });
   window.addEventListener('storage', e => {
-    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    if (e.key !== STORAGE_KEY && e.key !== null) return;
+    if (!e.newValue) {
+      clearTimeout(saveTimer); generation++; vault = null; sessionPassword = null; values = Object.create(null); savedEnvelope = null; pendingImport = null;
+      revision = savedRevision = 0; clearSensitiveUI();
+      for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+      showGate('The saved plan was deleted in another tab. This tab has been cleared too.'); return;
+    }
     // Another tab has saved a plan. Avoid silently overwriting that tab’s newer plan.
     if (vault) {
       clearTimeout(saveTimer); generation++; vault = null; sessionPassword = null; values = Object.create(null); clearSensitiveUI();

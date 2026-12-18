@@ -6,3 +6,5 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 .workspace-open .site-footer{padding-bottom:115px}
 @media print{.site-header,.sidebar,.action-bar,.tools-card,.site-footer,.page-navigation,.copy-field,#copy-page,.toast{display:none!important}.workspace{display:block;padding:0}.form-section{break-inside:avoid}body{background:white}.editor-column:before{content:'Use Download filled PDF for the exact six-page printable template.';display:block;margin-bottom:16px}}
+
+.dialog-content select{width:100%;padding:12px;border:1px solid #cdd7cb;border-radius:8px;background:white;color:var(--ink);font:inherit;margin-bottom:16px;min-height:46px}.dialog-content label:has(input[type=checkbox]){display:flex;gap:10px;align-items:start;margin-top:15px}.dialog-content details{margin-top:22px}.dialog-content summary{cursor:pointer;font-size:13px;margin-bottom:12px}#document-existing{overflow-wrap:anywhere}#document-status{overflow-wrap:anywhere}
